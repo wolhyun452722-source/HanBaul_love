@@ -88,7 +88,10 @@
   }
   function sheet(items) {
     return new Promise(function (resolve) {
-      $('sheet').innerHTML = items.map(function (it, i) { return '<button data-i="' + i + '" class="' + (it[2] || '') + '">' + esc(it[0]) + '</button>'; }).join('');
+      var btn = function (it, i) { return '<button data-i="' + i + '" class="' + (it[2] || '') + '">' + esc(it[0]) + '</button>'; };
+      var top = '', rest = '';
+      items.forEach(function (it, i) { if (/\breact\b/.test(it[2] || '')) top += btn(it, i); else rest += btn(it, i); });
+      $('sheet').innerHTML = (top ? '<div class="reacts">' + top + '</div>' : '') + rest;
       $('sheetBg').hidden = false;
       $('sheetBg').onclick = function (e) {
         var b = e.target.closest('button'); $('sheetBg').hidden = true;
@@ -274,7 +277,7 @@
       var sameMinPrev = prev && prev.from === m.from && prev.at.slice(0, 16) === m.at.slice(0, 16);
       var sameMinNext = next && next.from === m.from && next.at.slice(0, 16) === m.at.slice(0, 16);
       var first = m.from === 'ai' && !sameMinPrev;
-      var meta = (m.fav ? '<span class="fav-mark">♥</span>' : '') + (sameMinNext ? '' : '<span class="meta">' + hm(m.at) + '</span>');
+      var meta = (m.fav ? '<span class="fav-mark">♥</span>' : m.react ? '<span class="react-mark">' + esc(m.react) + '</span>' : '') + (sameMinNext ? '' : '<span class="meta">' + hm(m.at) + '</span>');
       var retry = m.from === 'me' && S.failed[m.id] ? '<button class="retry" data-retry="' + esc(m.id) + '" aria-label="다시 요청">↻</button>' : '';
       html += '<div class="row ' + m.from + (first ? ' first' : '') + '" id="row-' + esc(m.id) + '">'
         + (first ? avatarHTML() : '')
@@ -385,11 +388,20 @@
       return d;
     }, msg).then(function (d) { mergeStore(d); renderChat(false); }).catch(function (e) { handleErr(e, '저장하지 못했어요'); });
   }
+  // 카톡처럼 말풍선 하나에 공감 하나 — ❤️는 기존 하트(fav)라서 '하트 모아 보기'에 그대로 모여요
+  var REACTS = ['❤️', '👍', '✅', '😆', '😮', '😢'];
+  function reactOf(m) { return m.fav ? '❤️' : (m.react || ''); }
   async function msgMenu(el) {
     var id = el.dataset.id, m = findMsg(id);
     if (!m || S.pending[id]) return;
-    var a = await sheet([[m.fav ? '♥ 하트 빼기' : '♡ 하트', 'fav'], ['수정', 'edit'], ['복사', 'copy'], ['삭제', 'del', 'danger']]);
-    if (a === 'fav') { m.fav = !m.fav; renderChat(false); modifyMsg(id, function (x) { if (m.fav) x.fav = true; else delete x.fav; }, '하트'); }
+    var cur = reactOf(m);
+    var items = REACTS.map(function (r) { return [r, 'r:' + r, 'react' + (r === cur ? ' on' : '')]; });
+    var a = await sheet(items.concat([['수정', 'edit'], ['복사', 'copy'], ['삭제', 'del', 'danger']]));
+    if (a && a.slice(0, 2) === 'r:') {
+      var pick = a.slice(2), next = pick === cur ? '' : pick;   // 같은 걸 다시 누르면 공감 취소
+      var setR = function (x) { delete x.fav; delete x.react; if (next === '❤️') x.fav = true; else if (next) x.react = next; };
+      setR(m); renderChat(false); modifyMsg(id, setR, '공감');
+    }
     if (a === 'edit') editMsg(m);
     if (a === 'copy') copy(stripOOC(m.text) || m.text || '');
     if (a === 'del') {
@@ -421,7 +433,7 @@
   function showFavs() {
     openPanel('하트 모아 보기');
     var favs = S.store.chat.filter(function (m) { return m.fav; }).reverse();
-    $('panelBody').innerHTML = favs.length ? favs.map(function (m) { return hitHTML(m); }).join('') : '<div class="empty">하트를 누른 말풍선이 없어요.<br>말풍선을 꾹 눌러 ♡를 눌러 보세요.</div>';
+    $('panelBody').innerHTML = favs.length ? favs.map(function (m) { return hitHTML(m); }).join('') : '<div class="empty">하트를 누른 말풍선이 없어요.<br>말풍선을 꾹 눌러 ❤️를 눌러 보세요.</div>';
   }
   function showSearch() {
     openPanel('검색', '<input type="text" id="searchInput" placeholder="찾을 글자" enterkeyhint="search">');
