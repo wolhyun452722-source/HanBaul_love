@@ -133,6 +133,7 @@
   async function boot() {
     bindAll();
     if (!Core.token() || !Core.keyText()) return showSetup();
+    if (lockOn()) showLock('unlock');
     showApp();
     await reload(true);
   }
@@ -558,6 +559,7 @@
     document.querySelectorAll('#settingsBody textarea.auto').forEach(autosize);
     updateCounts(); setAvatar($('setAvatar')); tzCheck(); fillMemory(); updateSaveBar();
     $('devToken').placeholder = Core.token() ? '✓ 이 기기에 저장돼 있어요 · 바꿀 때만 새 토큰 입력' : '토큰이 없어요';
+    fillLockInfo();
     $('repoName').textContent = Core.repo();
     $('actionsLink').href = 'https://github.com/' + Core.repo() + '/actions';
   }
@@ -651,6 +653,81 @@
     Core.keyText(v);
     try { await Core.readJSON(CONFIG, {}); $('devKeyNew').value = ''; toast('열쇠를 바꿨어요'); reload(); }
     catch (e) { Core.keyText(old); toast(e.code === 'badkey' ? '이 열쇠로는 저장된 데이터를 열 수 없어요' : e.message, 3000); }
+  }
+
+  // ---------------------------------------------------------------- 잠금 (이 기기에만 · 비밀번호는 해시로만 저장)
+  var LOCK_KEY = 'lock_pin', LOCK_AFTER = 60 * 1000;   // 1분 넘게 나갔다 오면 다시 잠금
+  var L = { mode: '', entered: '', first: '', fails: 0, until: 0, hiddenAt: 0 };
+  function lockData() { try { return JSON.parse(localStorage.getItem(LOCK_KEY) || 'null'); } catch (e) { return null; } }
+  function lockOn() { var d = lockData(); return !!(d && d.hash); }
+  async function pinHash(pin, saltB64) {
+    var base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+    var bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: Core.unb64(saltB64), iterations: 150000, hash: 'SHA-256' }, base, 256);
+    return Core.b64(new Uint8Array(bits));
+  }
+  var LOCK_TITLES = { unlock: '비밀번호를 입력해 주세요', old: '지금 비밀번호를 입력해 주세요', set1: '새 비밀번호 4자리를 입력해 주세요', set2: '한 번 더 입력해 주세요', off: '잠금을 끄려면 비밀번호를 입력해 주세요' };
+  function showLock(mode) {
+    L.mode = mode; L.entered = '';
+    $('lockTitle').textContent = LOCK_TITLES[mode];
+    $('lockMsg').textContent = '';
+    $('lockCancel').style.visibility = mode === 'unlock' ? 'hidden' : 'visible';
+    $('lockForgot').hidden = mode === 'set1' || mode === 'set2';
+    setAvatar($('lockAvatar'));
+    drawDots(); $('lock').hidden = false;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+  function hideLock() { $('lock').hidden = true; L.entered = ''; }
+  function pinLen() { return L.mode === 'set1' || L.mode === 'set2' ? 4 : ((lockData() || {}).len || 4); }
+  function drawDots() { var n = pinLen(), h = ''; for (var i = 0; i < n; i++) h += '<i class="' + (i < L.entered.length ? 'on' : '') + '"></i>'; $('lockDots').innerHTML = h; }
+  function lockFail(msg) {
+    L.entered = ''; drawDots(); $('lockMsg').textContent = msg;
+    var d = $('lockDots'); d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake');
+    if (navigator.vibrate) navigator.vibrate(120);
+  }
+  var lockBusy = false;
+  async function lockInput(n) {
+    if (lockBusy) return;
+    if (n === 'cancel') { if (L.mode !== 'unlock') hideLock(); return; }
+    if (n === 'del') { L.entered = L.entered.slice(0, -1); drawDots(); return; }
+    if (Date.now() < L.until) { $('lockMsg').textContent = Math.ceil((L.until - Date.now()) / 1000) + '초 뒤에 다시 해 주세요'; return; }
+    if (L.entered.length >= pinLen()) return;
+    L.entered += n; drawDots();
+    if (L.entered.length < pinLen()) return;
+    var pin = L.entered;
+    if (L.mode === 'set1') { L.first = pin; setTimeout(function () { showLock('set2'); }, 150); return; }
+    lockBusy = true;
+    try {
+      if (L.mode === 'set2') {
+        if (pin !== L.first) { L.first = ''; showLock('set1'); $('lockMsg').textContent = '두 번 입력한 비밀번호가 달라요. 처음부터 다시 해 주세요'; return; }
+        var salt = Core.b64(crypto.getRandomValues(new Uint8Array(16)));
+        try { localStorage.setItem(LOCK_KEY, JSON.stringify({ salt: salt, hash: await pinHash(pin, salt), len: pin.length })); }
+        catch (e) { hideLock(); toast('이 브라우저에서는 비밀번호를 저장할 수 없어요'); return; }
+        L.first = ''; hideLock(); fillLockInfo(); toast('비밀번호를 걸었어요 🔒'); return;
+      }
+      var d = lockData();
+      if (!d || (await pinHash(pin, d.salt)) !== d.hash) {
+        L.fails++;
+        if (L.fails >= 5) { L.until = Date.now() + 30000; L.fails = 0; lockFail('5번 틀렸어요. 30초 뒤에 다시 해 주세요'); }
+        else lockFail('비밀번호가 틀렸어요 (' + L.fails + '/5)');
+        return;
+      }
+      L.fails = 0;
+      if (L.mode === 'unlock') { hideLock(); if (S.ready) reload(false); return; }
+      if (L.mode === 'old') { showLock('set1'); return; }
+      if (L.mode === 'off') { try { localStorage.removeItem(LOCK_KEY); } catch (e) {} hideLock(); fillLockInfo(); toast('잠금을 껐어요'); }
+    } finally { lockBusy = false; }
+  }
+  async function lockForgot() {
+    var ok = await confirmBox('비밀번호를 잊었다면, 이 기기에 저장된 토큰과 열쇠를 지우고 처음 설정부터 다시 해야 해요.\n대화는 저장소에 그대로 남아 있어서, 토큰과 원래 열쇠를 다시 넣으면 모두 돌아와요.', '지우고 다시 설정', true);
+    if (!ok) return;
+    try { localStorage.removeItem(LOCK_KEY); } catch (e) {}
+    Core.token(''); Core.keyText(''); location.reload();
+  }
+  function fillLockInfo() {
+    var on = lockOn();
+    $('lockInfo').textContent = on ? '🔒 켜져 있어요. 앱을 열 때와 1분 넘게 나갔다 돌아올 때 비밀번호를 물어요.' : '꺼져 있어요. 비밀번호 4자리를 걸면 채팅방을 열 때마다 물어봐요. (이 기기에만 적용)';
+    $('lockSetBtn').textContent = on ? '비밀번호 바꾸기' : '비밀번호 설정';
+    $('lockOffBtn').hidden = !on;
   }
 
   // ---------------------------------------------------------------- 입력창
@@ -747,9 +824,23 @@
     $('devKeyCopy').onclick = function () { copy(Core.keyText()); };
     $('devKeySave').onclick = devKeySave;
 
+    // 잠금
+    $('lockPad').addEventListener('click', function (e) { var bt = e.target.closest('button'); if (bt) lockInput(bt.dataset.n); });
+    window.addEventListener('keydown', function (e) {
+      if ($('lock').hidden) return;
+      if (/^[0-9]$/.test(e.key)) lockInput(e.key); else if (e.key === 'Backspace') lockInput('del');
+    });
+    $('lockForgot').onclick = lockForgot;
+    $('lockSetBtn').onclick = function () { showLock(lockOn() ? 'old' : 'set1'); };
+    $('lockOffBtn').onclick = function () { showLock('off'); };
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') L.hiddenAt = Date.now();
+      else if (lockOn() && $('lock').hidden && L.hiddenAt && Date.now() - L.hiddenAt > LOCK_AFTER && Core.token() && Core.keyText()) showLock('unlock');
+    });
+
     // 돌아오면 다시 읽기
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible' && S.ready && !S.running && !S.sending && Core.token() && Core.keyText()) reload(false);
+      if (document.visibilityState === 'visible' && $('lock').hidden && S.ready && !S.running && !S.sending && Core.token() && Core.keyText()) reload(false);
     });
     // 뒤로 가기 대신 겹친 창 닫기
     window.addEventListener('keydown', function (e) {

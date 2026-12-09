@@ -272,3 +272,22 @@ input:focus, textarea:focus, select:focus { border-color: #9aa8b5; }
   background: rgba(30, 30, 30, .9); color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 13.5px;
   max-width: 86%; text-align: center; line-height: 1.4;
 }
+
+/* 잠금 화면 */
+.lock {
+  position: absolute; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: calc(20px + var(--safe-t)) 24px calc(20px + var(--safe-b));
+  background: radial-gradient(120% 55% at 50% 0%, rgba(255,255,255,.9), transparent 60%), linear-gradient(180deg, #eef8ff 0%, #cfe8f9 55%, #a9d4f1 100%);
+}
+.lock-title { color: var(--navy); font-weight: 700; font-size: 17px; margin: 18px 0 14px; }
+.dots { display: flex; gap: 14px; height: 16px; }
+.dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--navy); opacity: .45; }
+.dots i.on { background: #ff8fb1; border-color: #ff8fb1; opacity: 1; }
+.dots.shake { animation: shake .35s; }
+@keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+.lock-msg { min-height: 20px; color: #d0436a; font-size: 13px; margin: 12px 0 8px; text-align: center; }
+.lock .pad { display: grid; grid-template-columns: repeat(3, 72px); gap: 14px 22px; height: auto; }
+.lock .pad button { width: 72px; height: 72px; border-radius: 50%; border: 0; background: rgba(255,255,255,.75); color: var(--navy); font-size: 26px; font-weight: 600; box-shadow: 0 1px 3px rgba(31,68,112,.12); }
+.lock .pad button:active { background: #ffd3e1; }
+.lock .pad button.sm { font-size: 15px; background: transparent; box-shadow: none; }
+.lock-forgot { margin-top: 22px; border: 0; background: none; color: var(--muted); font-size: 13px; text-decoration: underline; }

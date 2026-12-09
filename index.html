@@ -153,6 +153,9 @@
       <details class="sec">
         <summary>이 기기</summary>
         <p class="small">저장소: <b id="repoName"></b> · <a id="actionsLink" target="_blank" rel="noopener">Actions 기록 열기</a></p>
+        <label class="f">잠금 비밀번호</label>
+        <p class="muted small" id="lockInfo"></p>
+        <div class="btns"><button class="btn" id="lockSetBtn">비밀번호 설정</button><button class="btn danger" id="lockOffBtn">잠금 끄기</button></div>
         <label class="f">GitHub 토큰<input id="devToken" type="password" autocomplete="off" placeholder="새 토큰"></label>
         <div class="btns"><button class="btn" id="devTokenSave">토큰 바꾸기</button><button class="btn danger" id="devTokenClear">토큰 지우기</button></div>
         <label class="f">열쇠</label>
@@ -185,6 +188,20 @@
   <div class="sheet-bg" id="sheetBg" hidden><div class="sheet" id="sheet"></div></div>
   <div class="modal-bg" id="modalBg" hidden><div class="modal" id="modal"></div></div>
   <div class="viewer" id="viewer" hidden><img id="viewerImg" alt=""></div>
+  <!-- 잠금 화면 -->
+  <div class="lock" id="lock" hidden>
+    <div class="avatar big" id="lockAvatar"></div>
+    <p class="lock-title" id="lockTitle">비밀번호를 입력해 주세요</p>
+    <div class="dots" id="lockDots"></div>
+    <p class="lock-msg" id="lockMsg"></p>
+    <div class="pad" id="lockPad">
+      <button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button>
+      <button data-n="4">4</button><button data-n="5">5</button><button data-n="6">6</button>
+      <button data-n="7">7</button><button data-n="8">8</button><button data-n="9">9</button>
+      <button data-n="cancel" class="sm" id="lockCancel">취소</button><button data-n="0">0</button><button data-n="del" class="sm">⌫</button>
+    </div>
+    <button class="lock-forgot" id="lockForgot">비밀번호를 잊었어요</button>
+  </div>
   <div class="toast" id="toast" hidden></div>
 </div>
 <script src="core.js"></script>
