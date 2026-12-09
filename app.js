@@ -557,6 +557,7 @@
     $('tempVal').textContent = Number(fieldValue(document.querySelector('[data-k="temperature"]'))).toFixed(2);
     document.querySelectorAll('#settingsBody textarea.auto').forEach(autosize);
     updateCounts(); setAvatar($('setAvatar')); tzCheck(); fillMemory(); updateSaveBar();
+    $('devToken').placeholder = Core.token() ? '✓ 이 기기에 저장돼 있어요 · 바꿀 때만 새 토큰 입력' : '토큰이 없어요';
     $('repoName').textContent = Core.repo();
     $('actionsLink').href = 'https://github.com/' + Core.repo() + '/actions';
   }
