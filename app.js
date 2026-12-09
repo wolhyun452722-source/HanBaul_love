@@ -55,6 +55,7 @@
     return a[0] + '년 ' + a[1] + '월 ' + a[2] + '일 ' + '일월화수목금토'[new Date(a[0], a[1] - 1, a[2]).getDay()] + '요일';
   }
   function letterDay() { return stamp(new Date(Date.now() - 5 * 3600e3)).slice(0, 10); }   // 새벽 5시 전은 어제
+  function userLabel() { var n = String(C('user_name')).replace(/\s*[♥♡❤]+$/, ''); return esc(n) + '<span class="hrt">♥</span>'; }   // 화면에 보이는 이름 (HTML)
   function C(k) { var v = S.cfg[k]; return (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)) ? DEF[k] : v; }
   function getPath(o, k) { return k.split('.').reduce(function (a, x) { return a == null ? undefined : a[x]; }, o); }
   function setPath(o, k, v) { var ks = k.split('.'), last = ks.pop(); ks.forEach(function (x) { if (!o[x] || typeof o[x] !== 'object') o[x] = {}; o = o[x]; }); o[last] = v; }
@@ -405,7 +406,7 @@
     var t = m.img && !stripOOC(m.text) ? '(사진)' : (stripOOC(m.text) || (m.text ? '(OOC)' : ''));
     var h = esc(t);
     if (q) h = h.replace(new RegExp(esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), function (s) { return '<mark>' + s + '</mark>'; });
-    return '<button class="hit" data-jump="' + esc(m.id) + '"><div class="w">' + esc(m.from === 'ai' ? C('ai_name') : C('user_name')) + ' · ' + dayLabel(m.at.slice(0, 10)) + ' ' + hm(m.at) + '</div><div class="x">' + h + '</div></button>';
+    return '<button class="hit" data-jump="' + esc(m.id) + '"><div class="w">' + (m.from === 'ai' ? esc(C('ai_name')) : userLabel()) + ' · ' + dayLabel(m.at.slice(0, 10)) + ' ' + hm(m.at) + '</div><div class="x">' + h + '</div></button>';
   }
   function showFavs() {
     openPanel('하트 모아 보기');
@@ -481,7 +482,7 @@
     $('letterList').hidden = true; $('letterDetail').hidden = false; $('letterBack').hidden = false; $('letterTitle').textContent = dayLabel(day);
     var reps = lt.replies || [], aiN = reps.filter(function (r) { return r.from === 'ai'; }).length;
     var html = '<div class="paper"><div class="date">' + dayLabel(day) + '</div>' + esc(lt.body || '') + '</div><div class="thread">'
-      + reps.map(function (r) { return '<div class="r ' + r.from + '"><div class="w">' + esc(r.from === 'ai' ? C('ai_name') : C('user_name')) + ' · ' + hm(r.at) + '</div>' + linkify(esc(r.text)) + '</div>'; }).join('')
+      + reps.map(function (r) { return '<div class="r ' + r.from + '"><div class="w">' + (r.from === 'ai' ? esc(C('ai_name')) : userLabel()) + ' · ' + hm(r.at) + '</div>' + linkify(esc(r.text)) + '</div>'; }).join('')
       + (S.letterRunning[day] ? '<div class="r"><div class="typing"><i></i><i></i><i></i></div></div>' : '') + '</div>';
     if (aiN >= +C('max_letter_replies')) html += '<p class="note">이 편지에는 답글을 더 받지 않아요.</p>';
     else html += '<div class="reply-box"><textarea id="replyInput" rows="1" placeholder="답장 쓰기"' + (S.letterRunning[day] ? ' disabled' : '') + '></textarea><button class="send" id="replySend"' + (S.letterRunning[day] ? ' disabled' : '') + '>보내기</button></div>';
