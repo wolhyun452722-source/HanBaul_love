@@ -1,0 +1,6 @@
+# GitHub Pages(사이트)에 올리지 않을 것
+# data/ 는 화면이 GitHub API(토큰)로만 읽기 때문에 사이트 주소로는 내보내지 않음
+exclude:
+  - data
+  - .github
+  - README.md
