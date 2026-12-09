@@ -37,7 +37,7 @@
 html, body { margin: 0; height: 100%; }
 body {
   font-family: 'OngleipKonkon', -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", Roboto, sans-serif;
-  background: var(--page); color: var(--text); font-size: 17px;
+  background: var(--page); color: var(--text); font-size: 15px;
   overflow: hidden; overscroll-behavior: none;
 }
 #app {
@@ -358,8 +358,8 @@ input[type=text], input[type=password], input[type=number], textarea, select { b
 .lock .pad button.sm { color: var(--sub); }
 .lock-forgot { color: var(--muted); }
 
-/* 손글씨 글꼴은 작아 보여서 조금 키움 */
-.bubble { font-size: 17.5px; line-height: 1.4; }
-.paper { font-size: 17.5px; }
-.meta { font-size: 11.5px; }
+/* 글씨 크기 */
+.bubble { font-size: 15px; line-height: 1.45; }
+.paper { font-size: 15.5px; }
+.meta { font-size: 10.5px; }
 .keybox { font-family: ui-monospace, Menlo, monospace; }
