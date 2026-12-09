@@ -1,3 +1,10 @@
+/* 글꼴: 온글잎 콘콘체 (온글잎 · 웹사이트·임베딩 사용 가능) — 눈누 제공 웹폰트 */
+@font-face {
+  font-family: 'OngleipKonkon';
+  src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/2412-1@1.0/Ownglyph_corncorn-Rg.woff2') format('woff2');
+  font-weight: normal;
+  font-display: swap;
+}
 /* 한바울 — 카톡풍 메신저 */
 :root {
   /* 짱심플 스카이블루 색 그대로: 연하늘 배경 · 연파랑 말풍선 · 남회색 글씨 */
@@ -29,8 +36,8 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; }
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", Roboto, sans-serif;
-  background: var(--page); color: var(--text); font-size: 15px;
+  font-family: 'OngleipKonkon', -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", Roboto, sans-serif;
+  background: var(--page); color: var(--text); font-size: 17px;
   overflow: hidden; overscroll-behavior: none;
 }
 #app {
@@ -339,3 +346,9 @@ input[type=text], input[type=password], input[type=number], textarea, select { b
 .lock .pad button:active { background: rgba(202, 227, 247, .6); color: #7b9ab9; }
 .lock .pad button.sm { color: var(--sub); }
 .lock-forgot { color: var(--muted); }
+
+/* 손글씨 글꼴은 작아 보여서 조금 키움 */
+.bubble { font-size: 17.5px; line-height: 1.4; }
+.paper { font-size: 17.5px; }
+.meta { font-size: 11.5px; }
+.keybox { font-family: ui-monospace, Menlo, monospace; }
