@@ -34,7 +34,7 @@
     sending: 0, running: false, again: false, timer: null,
     failed: {},             // 다시 요청 버튼을 띄울 내 메시지 id
     shown: 200, tab: 'chat', letterBusy: false, openLetter: null, letterRunning: {},
-    snap: null, photoPending: null
+    snap: null, photoPending: null, bgPending: null
   };
 
   // ---------------------------------------------------------------- 작은 도구
@@ -227,10 +227,19 @@
     el.style.backgroundImage = '';
     if (p) { try { var u = await Core.imageURL(p); if (u) el.style.backgroundImage = 'url("' + u + '")'; else el.textContent = String(C('ai_name')).charAt(0); } catch (e) {} }
   }
+  async function paintBg(path) {
+    var el = $('chat'), p = path === undefined ? S.cfg.chat_bg : path;
+    if (!p) { el.classList.remove('has-photo'); el.style.backgroundImage = ''; return; }
+    try {
+      var u = p.indexOf('blob:') === 0 ? p : await Core.imageURL(p);
+      if (u) { el.classList.add('has-photo'); el.style.backgroundImage = 'linear-gradient(rgba(230,239,247,.25), rgba(230,239,247,.25)), url("' + u + '")'; }
+    } catch (e) {}
+  }
   function paintHeader() {
     $('topName').textContent = C('ai_name');
     document.title = C('ai_name');
     setAvatar($('topAvatar'));
+    paintBg();
   }
 
   // ---------------------------------------------------------------- 채팅 그리기
@@ -547,7 +556,7 @@
     }).join('');
   }
   function fillSettings() {
-    S.photoPending = null;
+    S.photoPending = null; S.bgPending = null;
     settingFields().forEach(function (el) {
       var v = cfgValue(el.dataset.k), t = el.dataset.t;
       if (t === 'bool') el.checked = !!v;
@@ -569,7 +578,7 @@
     var now = snapshot();
     return Object.keys(now).filter(function (k) { return now[k] !== S.snap[k]; });
   }
-  function dirty() { return changedKeys().length > 0 || !!S.photoPending; }
+  function dirty() { return changedKeys().length > 0 || !!S.photoPending || S.bgPending !== null; }
   function updateSaveBar() { $('saveBar').hidden = !(S.tab === 'settings' && dirty()); }
   function updateCounts() {
     document.querySelectorAll('[data-count]').forEach(function (c) {
@@ -584,12 +593,13 @@
   async function saveSettings() {
     var keys = changedKeys(), vals = {};
     settingFields().forEach(function (el) { if (keys.indexOf(el.dataset.k) >= 0) vals[el.dataset.k] = fieldValue(el); });
-    var photo = S.photoPending;
+    var photo = S.photoPending, bg = S.bgPending;
     $('saveBtn').disabled = true;
     try {
       S.cfg = await Core.modifyJSON(CONFIG, {}, function (d) {
         Object.keys(vals).forEach(function (k) { setPath(d, k, vals[k]); });
         if (photo) d.ai_photo = photo;
+        if (bg !== null) { if (bg) d.chat_bg = bg; else delete d.chat_bg; }
         return d;
       }, '설정');
       toast('저장했어요'); fillSettings(); paintHeader(); renderChat(false);
@@ -602,6 +612,15 @@
       var up = await Core.uploadImage(file, 'profile');
       S.photoPending = up.path; $('setAvatar').textContent = ''; $('setAvatar').style.backgroundImage = 'url("' + up.url + '")';
       $('toast').hidden = true; updateSaveBar(); toast('저장을 눌러야 바뀌어요');
+    } catch (e) { handleErr(e, '사진을 올리지 못했어요'); }
+  }
+
+  async function pickBg(file) {
+    toast('사진 올리는 중…', 8000);
+    try {
+      var up = await Core.uploadImage(file, 'profile');
+      S.bgPending = up.path; paintBg(up.url);
+      $('toast').hidden = true; updateSaveBar(); toast('채팅 탭에서 미리 볼 수 있어요. 저장을 눌러야 바뀌어요', 3000);
     } catch (e) { handleErr(e, '사진을 올리지 못했어요'); }
   }
 
@@ -808,8 +827,11 @@
       if (e.target.open && e.target.querySelector('#archiveList')) loadArchiveList();
     }, true);
     $('saveBtn').onclick = saveSettings;
-    $('revertBtn').onclick = function () { fillSettings(); toast('되돌렸어요'); };
+    $('revertBtn').onclick = function () { fillSettings(); paintBg(); toast('되돌렸어요'); };
     $('setPhotoBtn').onclick = function () { $('setPhotoInput').click(); };
+    $('bgPickBtn').onclick = function () { $('bgInput').click(); };
+    $('bgInput').onchange = function () { var f = this.files && this.files[0]; this.value = ''; if (f) pickBg(f); };
+    $('bgResetBtn').onclick = function () { S.bgPending = ''; paintBg(''); updateSaveBar(); toast('저장을 누르면 기본 배경으로 바뀌어요'); };
     $('setPhotoInput').onchange = function () { var f = this.files && this.files[0]; this.value = ''; if (f) pickProfilePhoto(f); };
     $('memSaveBtn').onclick = saveMemory;
     $('memRunBtn').onclick = runMemory;
