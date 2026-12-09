@@ -277,7 +277,8 @@
       var sameMinPrev = prev && prev.from === m.from && prev.at.slice(0, 16) === m.at.slice(0, 16);
       var sameMinNext = next && next.from === m.from && next.at.slice(0, 16) === m.at.slice(0, 16);
       var first = m.from === 'ai' && !sameMinPrev;
-      var meta = (m.fav ? '<span class="fav-mark">♥</span>' : m.react ? '<span class="react-mark">' + esc(m.react) + '</span>' : '') + (sameMinNext ? '' : '<span class="meta">' + hm(m.at) + '</span>');
+      var meta = (m.ai_react ? '<span class="react-mark ai-r" title="' + esc(C('ai_name')) + '의 공감">' + esc(m.ai_react) + '</span>' : '')
+        + (m.fav ? '<span class="fav-mark">♥</span>' : m.react ? '<span class="react-mark">' + esc(m.react) + '</span>' : '') + (sameMinNext ? '' : '<span class="meta">' + hm(m.at) + '</span>');
       var retry = m.from === 'me' && S.failed[m.id] ? '<button class="retry" data-retry="' + esc(m.id) + '" aria-label="다시 요청">↻</button>' : '';
       html += '<div class="row ' + m.from + (first ? ' first' : '') + '" id="row-' + esc(m.id) + '">'
         + (first ? avatarHTML() : '')

@@ -314,9 +314,52 @@ def history(store, cfg, n=None, days=None):
     def line(r):
         t = f"[{r['at'][5:16].replace('T', ' ')}] {who(cfg, r)}: "
         if r.get('img'):
-            return t + f"(사진을 보냄{' — 아래 첨부' if r.get('_new') else ''}) {r.get('text') or ''}".rstrip()
-        return t + r['text']
+            t += f"(사진을 보냄{' — 아래 첨부' if r.get('_new') else ''}) {r.get('text') or ''}".rstrip()
+        else:
+            t += r['text']
+        return t + react_note(cfg, r)
     return '\n'.join(line(r) for r in rows)
+
+
+# ---------------------------------------------------------------- 공감 (카톡 말풍선 공감)
+REACTS = ['❤️', '👍', '✅', '😆', '😮', '😢']
+REACT_RE = re.compile(r'\[\s*공감\s*(\d*)\s*[:：]\s*([^\]\n]+?)\s*\]')
+REACT_RULE = ('- {user}의 말풍선에 카톡처럼 공감을 남길 수 있어. 고를 수 있는 건 ' + ' '.join(REACTS) + ' 뿐이야. '
+              '꼭 남길 필요는 없고, 마음이 움직인 말에만 가끔 남겨 (답장 서너 번에 한 번 정도). '
+              '남길 때는 답장 맨 앞 줄에 [공감 번호: 이모지] 형식으로 따로 써 (예: [공감 2: 😆]). 이 줄은 말풍선으로 보이지 않아. '
+              '한 번에 최대 2개, 이미 공감한 말풍선엔 다시 하지 마.')
+
+
+def react_note(cfg, r):
+    notes = []
+    mine = '❤️' if r.get('fav') else r.get('react')       # 사용자가 남긴 공감
+    if mine:
+        notes.append(f"{C(cfg, 'user_name')} {mine}")
+    if r.get('ai_react'):
+        notes.append(f"{C(cfg, 'ai_name')} {r['ai_react']}")
+    return f"  (공감: {', '.join(notes)})" if notes else ''
+
+
+def norm_react(e):
+    e = e.strip().replace('\ufe0f', '')
+    for r in REACTS:
+        if e == r.replace('\ufe0f', ''):
+            return r
+    return {'♥': '❤️', '❤': '❤️', '♡': '❤️', '✔': '✅', '☑': '✅', '😂': '😆', '🤣': '😆', '😄': '😆', '😭': '😢', '😲': '😮', '😯': '😮'}.get(e[:1])
+
+
+def take_reacts(text, targets):
+    """답에서 [공감 N: 😆] 줄을 빼고 {메시지 id: 이모지} 를 돌려줘요. 번호가 없거나 틀리면 마지막 메시지."""
+    out = {}
+    for m in REACT_RE.finditer(text):
+        e = norm_react(m.group(2))
+        if not e or not targets:
+            continue
+        n = int(m.group(1)) if m.group(1) else len(targets)
+        r = targets[n - 1] if 1 <= n <= len(targets) else targets[-1]
+        if not r.get('ai_react') and r['id'] not in out and len(out) < 2:
+            out[r['id']] = e
+    return REACT_RE.sub('', text), out
 
 
 def memory(store):
@@ -394,20 +437,27 @@ def make_chat(store, cfg):
         return None
     imgs = new_photos(store, {r['id'] for r in pending})
     u = C(cfg, 'user_name')
+    targets = [r for r in store['view'] if r['from'] == 'me'][-6:]      # 공감할 수 있는 최근 내 말풍선
+    tlist = '\n'.join(f"{i}. {clip(r.get('text') or '(사진)', 60)}{react_note(cfg, r)}" for i, r in enumerate(targets, 1))
     prompt = (fix_josa(f"지금은 {date_label(day)} {t.strftime('%H:%M')}. {u}이(가) 메시지를 보냈어. 이어서 답장해.\n\n") +
               f"# 기억 (지금까지 알게 된 것)\n{memory(store)}\n\n"
               f"# 최근 편지\n{clip((store['letters'].get(max(store['letters'] or [''])) or {}).get('body'), 400) or '(없음)'}\n\n"
               f"# 대화 (마지막이 방금 온 메시지)\n{history(store, cfg)}\n\n"
               f"# 쓰는 법\n{names(cfg, P(cfg, 'chat', '짧은 말풍선 1~3개. 메신저처럼 자연스럽게.'))}\n"
               f"- 말풍선마다 줄을 바꿔. 메시지 본문만, 최대 {C(cfg, 'max_bubbles')}줄.\n"
-              f"{names(cfg, P(cfg, 'photo', PHOTO_RULE))}")
+              f"{names(cfg, P(cfg, 'photo', PHOTO_RULE))}\n"
+              f"{names(cfg, P(cfg, 'react', REACT_RULE))}\n\n"
+              f"# 공감할 수 있는 {u}의 말풍선 (번호)\n{tlist}")
     if imgs:
         prompt += fix_josa(f'\n- {u}이(가) 사진을 보냈어 (첨부). 사진을 직접 보고 그 내용에 맞게 반응해.')
     text, model = gemini(models(cfg, 'light'), system_prompt(cfg), prompt, temperature=float(C(cfg, 'temperature')),
                          think_level=think(cfg, 'chat'), images=imgs)
+    text, reacts = take_reacts(text, targets)
     at = stamp()
     patch = {'chat': [{'id': new_id('a'), 'from': 'ai', 'text': b, 'at': at, 'model': model} for b in bubbles(cfg, text)],
              'answered_upto': max(r['at'] for r in pending)}
+    if reacts:
+        patch['reacts'] = reacts
     mem = make_memory(store, cfg, extra_chat=patch['chat'])
     if mem:
         patch['memory'] = mem
@@ -510,6 +560,10 @@ def apply(store, patch):
     for r in patch.get('chat') or []:
         if r['id'] not in ids:
             store['chat'].append(r)
+    for r in store['chat']:                      # 바울이 남긴 공감
+        e = (patch.get('reacts') or {}).get(r.get('id'))
+        if e and not r.get('ai_react'):
+            r['ai_react'] = e
     if patch.get('answered_upto') and patch['answered_upto'] > (store.get('answered_upto') or ''):
         store['answered_upto'] = patch['answered_upto']
     lt = patch.get('letter')
