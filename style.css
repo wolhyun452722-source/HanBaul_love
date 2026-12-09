@@ -1,26 +1,27 @@
 /* 한바울 — 카톡풍 메신저 */
 :root {
-  /* 하늘빛 바다 테마: 맑은 하늘색 배경 · 흰 제독복 말풍선 · 유연하 눈빛 핑크 */
+  /* 짱심플 스카이블루 색 그대로: 연하늘 배경 · 연파랑 말풍선 · 남회색 글씨 */
   color-scheme: light;
-  --bg: #d6ecfa;
-  --surface: #ffffff;
-  --page: #f1f8fd;
-  --text: #17324f;
-  --muted: #6a83a0;
-  --line: #d4e5f2;
-  --me: #ffc6d8;
-  --me-text: #4a1a2e;
-  --ai: #ffffff;
-  --ai-text: #17324f;
-  --gold: #d9ac45;
-  --gold-soft: rgba(217, 172, 69, .38);
-  --navy: #1f4470;
-  --primary: #ffa9c6;
-  --primary-text: #4a1a2e;
+  --bg: #e6eff7;
+  --surface: #eef4fa;
+  --page: #e6eff7;
+  --text: #4a5473;
+  --muted: #8f9bb7;
+  --line: #d3e4f3;
+  --me: #d7e8f6;
+  --me-text: #4a5473;
+  --ai: #d6e9f4;
+  --ai-text: #4a5473;
+  --gold: #a7d0f3;
+  --gold-soft: rgba(202, 227, 247, .6);
+  --navy: #4a5473;
+  --primary: #a7d0f3;
+  --primary-text: #4a5473;
   --danger: #e5484d;
-  --chip: rgba(31, 68, 112, .08);
-  --divider: rgba(255, 255, 255, .7);
-  --top: rgba(240, 249, 255, .92);
+  --chip: rgba(202, 227, 247, .55);
+  --divider: #d7e8f6;
+  --top: #e6eff7;
+  --sub: #7b9ab9;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
 }
@@ -291,3 +292,50 @@ input:focus, textarea:focus, select:focus { border-color: #9aa8b5; }
 .lock .pad button:active { background: #ffd3e1; }
 .lock .pad button.sm { font-size: 15px; background: transparent; box-shadow: none; }
 .lock-forgot { margin-top: 22px; border: 0; background: none; color: var(--muted); font-size: 13px; text-decoration: underline; }
+
+/* ===== 짱심플 스카이블루 테마 (마지막에 덮어씀) ===== */
+.messages { background: var(--bg) !important; }
+.topbar { border-bottom: 0; }
+.topbar.plain { border-bottom: 1px solid var(--line); background: var(--top); }
+.avatar { background: #d6e9f4 center/cover no-repeat; color: var(--sub); box-shadow: none; border-radius: 50%; }
+.avatar.big { border-radius: 50%; }
+.day span { background: var(--divider); color: var(--sub); border: 0; }
+.day span::before { content: none; }
+.aname { color: var(--text); opacity: .9; }
+.bubble, .row.ai .bubble, .row.me .bubble, .row.ai:not(.first) .bubble { border-radius: 18px; box-shadow: none; }
+.meta { color: var(--sub); }
+.ooc { color: var(--sub); background: var(--divider); }
+.typing i { background: var(--sub); }
+.photo.card { background: linear-gradient(170deg, #eef6fc 0%, #d6e9f4 100%); color: var(--text); box-shadow: none; }
+.composer { background: #deeaf6; border-top: 0; }
+.composer textarea { background: #eef4fa; color: var(--text); }
+.plus { color: #a7d0f3; }
+.send { background: #a7d0f3; color: #ffffff; }
+.tabs { background: var(--page); border-top: 1px solid var(--line); }
+.tabs button { color: #aecbe3; }
+.tabs button.on { color: var(--text); }
+.tabs button span { filter: grayscale(1) brightness(1.15); opacity: .55; }
+.tabs button.on span { filter: none; opacity: 1; }
+.sec { background: rgba(230, 239, 247, .5); border: 1px solid rgba(202, 227, 247, .6); }
+.sec > summary { color: var(--sub); }
+.btn { background: #eef4fa; border-color: var(--line); color: var(--text); }
+.btn.primary { background: #a7d0f3; color: #ffffff; }
+input[type=text], input[type=password], input[type=number], textarea, select { background: #f4f8fc; border-color: var(--line); }
+.letter-item { background: rgba(214, 233, 244, .6); }
+.paper { background-color: #f4f8fc; color: var(--text); box-shadow: none;
+  background-image: repeating-linear-gradient(transparent 0 31px, rgba(167, 208, 243, .35) 31px 32px); }
+.paper .date { color: var(--sub); }
+.thread .r { background: #d6e9f4; }
+.thread .r.me { background: #d7e8f6; color: var(--text); }
+.hit { background: #eef4fa; }
+.hit mark { background: #cae3f7; }
+.savebar { background: var(--page); }
+.warn { color: var(--sub); }
+.lock { background: #e6eff7; }
+.lock-title { color: var(--text); }
+.dots i { border-color: #aecbe3; opacity: 1; }
+.dots i.on { background: #7b9ab9; border-color: #7b9ab9; }
+.lock .pad button { background: #e6f1f7; color: #aecbe3; box-shadow: none; }
+.lock .pad button:active { background: rgba(202, 227, 247, .6); color: #7b9ab9; }
+.lock .pad button.sm { color: var(--sub); }
+.lock-forgot { color: var(--muted); }
