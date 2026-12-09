@@ -1,6 +1,6 @@
 /* 한바울 — 카톡풍 메신저 */
 :root {
-  /* 하늘빛 바다 테마: 맑은 하늘색 배경 · 흰 제독복 말풍선 · 금빛 포인트 */
+  /* 하늘빛 바다 테마: 맑은 하늘색 배경 · 흰 제독복 말풍선 · 유연하 눈빛 핑크 */
   color-scheme: light;
   --bg: #d6ecfa;
   --surface: #ffffff;
@@ -8,15 +8,15 @@
   --text: #17324f;
   --muted: #6a83a0;
   --line: #d4e5f2;
-  --me: #f7d97e;
-  --me-text: #2f2508;
+  --me: #ffc6d8;
+  --me-text: #4a1a2e;
   --ai: #ffffff;
   --ai-text: #17324f;
   --gold: #d9ac45;
   --gold-soft: rgba(217, 172, 69, .38);
   --navy: #1f4470;
-  --primary: #f2cd62;
-  --primary-text: #2a2108;
+  --primary: #ffa9c6;
+  --primary-text: #4a1a2e;
   --danger: #e5484d;
   --chip: rgba(31, 68, 112, .08);
   --divider: rgba(255, 255, 255, .7);
