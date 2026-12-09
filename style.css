@@ -15,8 +15,8 @@
   --text: #4a5473;
   --muted: #8f9bb7;
   --line: #d3e4f3;
-  --me: #d7e8f6;
-  --me-text: #4a5473;
+  --me: #ffd1e0;
+  --me-text: #5b3a4a;
   --ai: #d6e9f4;
   --ai-text: #4a5473;
   --gold: #a7d0f3;
@@ -301,7 +301,18 @@ input:focus, textarea:focus, select:focus { border-color: #9aa8b5; }
 .lock-forgot { margin-top: 22px; border: 0; background: none; color: var(--muted); font-size: 13px; text-decoration: underline; }
 
 /* ===== 짱심플 스카이블루 테마 (마지막에 덮어씀) ===== */
-.messages { background: var(--bg) !important; }
+#chat .messages { background: transparent !important; }
+#chat {
+  background-color: #e6eff7;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E %3Cg fill='%23ffffff' opacity='.85'%3E %3Cpath d='M30 22l2.2 6.3 6.3 2.2-6.3 2.2L30 39l-2.2-6.3-6.3-2.2 6.3-2.2z'/%3E %3Cpath d='M128 104l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z'/%3E %3Ccircle cx='150' cy='30' r='2.2'/%3E%3Ccircle cx='70' cy='150' r='1.8'/%3E%3Ccircle cx='100' cy='60' r='1.4'/%3E%3Ccircle cx='20' cy='110' r='1.6'/%3E %3C/g%3E %3Cg fill='%23ffc9db' opacity='.75'%3E %3Cpath d='M88 30c-2.6-3.6-8-1.6-7.4 2.6.4 2.8 3.7 5 7.4 7.8 3.7-2.8 7-5 7.4-7.8.6-4.2-4.8-6.2-7.4-2.6z'/%3E %3Cpath d='M40 128c-2-2.8-6.2-1.2-5.8 2 .3 2.2 2.9 3.9 5.8 6.1 2.9-2.2 5.5-3.9 5.8-6.1.4-3.2-3.8-4.8-5.8-2z'/%3E %3Cpath d='M160 150c-1.6-2.2-4.9-1-4.5 1.6.2 1.7 2.2 3 4.5 4.8 2.3-1.8 4.3-3.1 4.5-4.8.4-2.6-2.9-3.8-4.5-1.6z'/%3E %3C/g%3E %3C/svg%3E"),
+    radial-gradient(60% 18% at 12% 8%, rgba(255,255,255,.95), transparent 70%),
+    radial-gradient(45% 14% at 85% 16%, rgba(255,255,255,.9), transparent 70%),
+    radial-gradient(70% 22% at 60% 92%, rgba(255,255,255,.75), transparent 70%),
+    linear-gradient(180deg, #eef5fb 0%, #e3eef8 55%, #dcebf7 100%);
+  background-size: 180px 180px, auto, auto, auto, auto;
+}
+#chat.has-photo { background-size: cover; background-position: center; }
 .topbar { border-bottom: 0; }
 .topbar.plain { border-bottom: 1px solid var(--line); background: var(--top); }
 .avatar { background: #d6e9f4 center/cover no-repeat; color: var(--sub); box-shadow: none; border-radius: 50%; }
@@ -333,7 +344,7 @@ input[type=text], input[type=password], input[type=number], textarea, select { b
   background-image: repeating-linear-gradient(transparent 0 31px, rgba(167, 208, 243, .35) 31px 32px); }
 .paper .date { color: var(--sub); }
 .thread .r { background: #d6e9f4; }
-.thread .r.me { background: #d7e8f6; color: var(--text); }
+.thread .r.me { background: var(--me); color: var(--me-text); }
 .hit { background: #eef4fa; }
 .hit mark { background: #cae3f7; }
 .savebar { background: var(--page); }
