@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#b2c7da" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c2229" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<title>한바울</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- 설치 마법사 -->
+  <section id="setup" class="view" hidden>
+    <div class="setup-wrap">
+      <h1>처음 설정</h1>
+      <p class="muted">이 기기에서 처음 열었어요. 두 단계만 하면 돼요.</p>
+
+      <div class="card" id="stepToken">
+        <h2>1. GitHub 토큰</h2>
+        <p class="muted small">GitHub → 프사 → Settings → Developer settings → Personal access tokens → Fine-grained tokens. 이 저장소만 고르고, <b>Contents</b>·<b>Actions</b>를 Read and write로.</p>
+        <input id="tokenInput" type="password" autocomplete="off" placeholder="github_pat_…">
+        <button class="btn primary" id="tokenBtn">확인</button>
+        <p class="err" id="tokenErr"></p>
+      </div>
+
+      <div class="card" id="stepKeyNew" hidden>
+        <h2>2. 열쇠 만들기</h2>
+        <p class="muted small">대화·설정·사진을 잠그는 열쇠예요. 처음 한 번만 만들어요.</p>
+        <button class="btn primary" id="newKeyBtn">새 열쇠 만들기</button>
+        <div id="newKeyBox" hidden>
+          <div class="keybox" id="newKeyText"></div>
+          <button class="btn" id="copyKeyBtn">복사</button>
+          <p class="warn small">이 열쇠를 저장소 <b>Settings → Secrets and variables → Actions → New repository secret</b>에 이름 <code>VAULT_KEY</code>로 넣고, 메모장 등에 따로 보관하세요. <b>잃어버리면 대화를 못 엽니다.</b></p>
+          <button class="btn primary" id="keyDoneBtn">Secret에 넣고 보관했어요</button>
+        </div>
+        <p class="err" id="keyNewErr"></p>
+      </div>
+
+      <div class="card" id="stepKeyPaste" hidden>
+        <h2>2. 열쇠 붙여넣기</h2>
+        <p class="muted small">다른 기기에서 이미 설정했어요. 처음 만들 때 보관해 둔 열쇠를 붙여 넣어 주세요.</p>
+        <input id="keyInput" type="password" autocomplete="off" placeholder="열쇠">
+        <button class="btn primary" id="keyPasteBtn">확인</button>
+        <p class="err" id="keyPasteErr"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 채팅 -->
+  <section id="chat" class="view" hidden>
+    <header class="topbar">
+      <div class="who">
+        <div class="avatar" id="topAvatar"></div>
+        <div class="name" id="topName">한바울</div>
+      </div>
+      <div class="actions">
+        <button class="icon" id="searchBtn" aria-label="검색">🔍</button>
+        <button class="icon" id="favBtn" aria-label="하트 모아 보기">♡</button>
+        <button class="icon" id="reloadBtn" aria-label="새로 고침">↻</button>
+      </div>
+    </header>
+    <div class="messages" id="messages"></div>
+    <form class="composer" id="composer" autocomplete="off">
+      <button type="button" class="plus" id="photoBtn" aria-label="사진">＋</button>
+      <input type="file" id="photoInput" accept="image/*" multiple hidden>
+      <textarea id="msgInput" rows="1" placeholder="메시지 입력"></textarea>
+      <button type="submit" class="send" id="sendBtn">전송</button>
+    </form>
+  </section>
+
+  <!-- 편지 -->
+  <section id="letters" class="view" hidden>
+    <header class="topbar plain"><div class="title" id="letterTitle">편지</div>
+      <button class="icon" id="letterBack" hidden aria-label="뒤로">‹</button></header>
+    <div class="scroll" id="letterList"></div>
+    <div class="scroll" id="letterDetail" hidden></div>
+  </section>
+
+  <!-- 설정 -->
+  <section id="settings" class="view" hidden>
+    <header class="topbar plain"><div class="title">설정</div></header>
+    <div class="scroll" id="settingsBody">
+
+      <details class="sec" open>
+        <summary>프로필</summary>
+        <div class="profile-row">
+          <div class="avatar big" id="setAvatar"></div>
+          <button class="btn" id="setPhotoBtn">프사 바꾸기</button>
+          <input type="file" id="setPhotoInput" accept="image/*" hidden>
+        </div>
+        <label class="f">AI 이름<input data-k="ai_name" type="text"></label>
+        <label class="f">나를 부를 이름<input data-k="user_name" type="text"></label>
+        <label class="f">시간대<input data-k="timezone" type="text"></label>
+        <p class="warn small" id="tzWarn" hidden></p>
+      </details>
+
+      <details class="sec">
+        <summary>프롬프트</summary>
+        <p class="muted small">글 안의 <code>{ai}</code> <code>{user}</code>는 이름으로 바뀌어요. <code>{user}이(가)</code>처럼 쓰면 조사도 맞춰져요.</p>
+        <div id="promptFields"></div>
+      </details>
+
+      <details class="sec">
+        <summary>AI</summary>
+        <p class="muted small">Google AI Studio의 모델 목록에서 이름을 복사해 넣으세요. 한 줄에 하나, 위에서부터 시도해요.</p>
+        <label class="f">편지용 모델<textarea data-k="models.main" data-t="lines" rows="2" placeholder="모델 이름"></textarea></label>
+        <label class="f">메시지용 모델<textarea data-k="models.light" data-t="lines" rows="2" placeholder="모델 이름"></textarea></label>
+        <p class="muted small">생각 단계: 높을수록 깊지만 느리고 무료 한도를 빨리 써요.</p>
+        <div class="row2">
+          <label class="f">생각 · 메시지<select data-k="think.chat"><option value="off">끄기</option><option value="low">낮음</option><option value="medium">보통</option><option value="high">높음</option></select></label>
+          <label class="f">생각 · 편지<select data-k="think.letter"><option value="off">끄기</option><option value="low">낮음</option><option value="medium">보통</option><option value="high">높음</option></select></label>
+        </div>
+        <label class="f">창의성 (0~2) <span class="val" id="tempVal"></span><input data-k="temperature" data-t="num" type="range" min="0" max="2" step="0.05"></label>
+        <div class="row2">
+          <label class="f">말풍선 최대<input data-k="max_bubbles" data-t="num" type="number" min="1" max="8"></label>
+          <label class="f check">한 문장씩 끊기<input data-k="one_sentence" data-t="bool" type="checkbox"></label>
+        </div>
+        <div class="row2">
+          <label class="f">하루 답장 한도<input data-k="max_chat_replies_per_day" data-t="num" type="number" min="1"></label>
+          <label class="f">편지 답글 한도<input data-k="max_letter_replies" data-t="num" type="number" min="0"></label>
+        </div>
+        <div class="row2">
+          <label class="f">기억 정리 (메시지 N개마다)<input data-k="memory_every" data-t="num" type="number" min="5"></label>
+          <label class="f">기억 길이 (자)<input data-k="memory_chars" data-t="num" type="number" min="100"></label>
+        </div>
+        <div class="row2">
+          <label class="f">읽을 대화 (최근 N개)<input data-k="history" data-t="num" type="number" min="5"></label>
+          <label class="f">읽을 대화 (N일)<input data-k="history_days" data-t="num" type="number" min="0" step="0.5"></label>
+        </div>
+      </details>
+
+      <details class="sec">
+        <summary>기억</summary>
+        <p class="muted small" id="memInfo"></p>
+        <textarea id="memText" rows="6" class="auto"></textarea>
+        <div class="btns">
+          <button class="btn" id="memSaveBtn">기억 저장</button>
+          <button class="btn" id="memRunBtn">지금 다시 정리</button>
+        </div>
+        <details class="sub"><summary>지난 기억</summary><div id="memLog"></div></details>
+      </details>
+
+      <details class="sec">
+        <summary>보관함</summary>
+        <div id="archiveList"><p class="muted small">열면 불러와요.</p></div>
+      </details>
+
+      <details class="sec">
+        <summary>이 기기</summary>
+        <p class="small">저장소: <b id="repoName"></b> · <a id="actionsLink" target="_blank" rel="noopener">Actions 기록 열기</a></p>
+        <label class="f">GitHub 토큰<input id="devToken" type="password" autocomplete="off" placeholder="새 토큰"></label>
+        <div class="btns"><button class="btn" id="devTokenSave">토큰 바꾸기</button><button class="btn danger" id="devTokenClear">토큰 지우기</button></div>
+        <label class="f">열쇠</label>
+        <div class="keybox masked" id="devKey">눌러서 보기</div>
+        <div class="btns"><button class="btn" id="devKeyCopy">열쇠 복사</button></div>
+        <label class="f">열쇠 바꾸기<input id="devKeyNew" type="password" autocomplete="off" placeholder="다른 열쇠 붙여넣기"></label>
+        <div class="btns"><button class="btn" id="devKeySave">열쇠 바꾸기</button></div>
+      </details>
+      <div class="pad"></div>
+    </div>
+    <div class="savebar" id="saveBar" hidden>
+      <button class="btn" id="revertBtn">되돌리기</button>
+      <button class="btn primary" id="saveBtn">저장</button>
+    </div>
+  </section>
+
+  <!-- 아래 탭 -->
+  <nav class="tabs" id="tabs" hidden>
+    <button data-tab="chat" class="on"><span>💬</span>채팅</button>
+    <button data-tab="letters"><span>✉️</span>편지</button>
+    <button data-tab="settings"><span>⚙️</span>설정</button>
+  </nav>
+
+  <!-- 겹쳐 뜨는 것들 -->
+  <div class="panel" id="panel" hidden>
+    <header class="topbar plain"><button class="icon" id="panelClose" aria-label="닫기">‹</button><div class="title" id="panelTitle"></div></header>
+    <div class="panel-tools" id="panelTools"></div>
+    <div class="scroll" id="panelBody"></div>
+  </div>
+  <div class="sheet-bg" id="sheetBg" hidden><div class="sheet" id="sheet"></div></div>
+  <div class="modal-bg" id="modalBg" hidden><div class="modal" id="modal"></div></div>
+  <div class="viewer" id="viewer" hidden><img id="viewerImg" alt=""></div>
+  <div class="toast" id="toast" hidden></div>
+</div>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
