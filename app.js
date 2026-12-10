@@ -89,12 +89,21 @@
   function sheet(items) {
     return new Promise(function (resolve) {
       var btn = function (it, i) { return '<button data-i="' + i + '" class="' + (it[2] || '') + '">' + esc(it[0]) + '</button>'; };
-      var top = '', rest = '';
-      items.forEach(function (it, i) { if (/\breact\b/.test(it[2] || '')) top += btn(it, i); else rest += btn(it, i); });
-      $('sheet').innerHTML = (top ? '<div class="reacts">' + top + '</div>' : '') + rest;
+      var top = '', more = '', rest = '', moreOn = false;
+      items.forEach(function (it, i) {
+        var c = it[2] || '';
+        if (/\breact2\b/.test(c)) { more += btn(it, i); if (/\bon\b/.test(c)) moreOn = true; }
+        else if (/\breact\b/.test(c)) top += btn(it, i); else rest += btn(it, i);
+      });
+      // 공감 줄 끝의 ＋ 를 누르면 이모티콘을 더 펼쳐요 (지금 고른 게 그 안에 있으면 펼친 채로 열려요)
+      if (more) top += '<button type="button" class="react-more' + (moreOn ? ' open' : '') + '" data-more aria-label="이모티콘 더 보기">＋</button>';
+      $('sheet').innerHTML = (top ? '<div class="reacts">' + top + '</div>' : '')
+        + (more ? '<div class="reacts-more"' + (moreOn ? '' : ' hidden') + '>' + more + '</div>' : '') + rest;
       $('sheetBg').hidden = false;
       $('sheetBg').onclick = function (e) {
-        var b = e.target.closest('button'); $('sheetBg').hidden = true;
+        var b = e.target.closest('button');
+        if (b && b.hasAttribute('data-more')) { var g = $('sheet').querySelector('.reacts-more'); g.hidden = !g.hidden; b.classList.toggle('open', !g.hidden); return; }
+        $('sheetBg').hidden = true;
         resolve(b ? items[+b.dataset.i][1] : null);
       };
     });
@@ -390,13 +399,20 @@
     }, msg).then(function (d) { mergeStore(d); renderChat(false); }).catch(function (e) { handleErr(e, '저장하지 못했어요'); });
   }
   // 카톡처럼 말풍선 하나에 공감 하나 — ❤️는 기존 하트(fav)라서 '하트 모아 보기'에 그대로 모여요
-  var REACTS = ['❤️', '👍', '✅', '😆', '😮', '😢'];
+  var REACTS = ['❤️', '👍', '✅', '😆', '😮', '😢'];      // 바로 보이는 줄
+  var REACTS_MORE = [                                     // ＋ 를 누르면 펼쳐지는 이모티콘 (7개씩 한 줄)
+    '🥰', '😍', '😘', '🥺', '😭', '😂', '😊',
+    '😳', '🤭', '🤔', '😡', '😤', '😴', '🤗',
+    '🙏', '👏', '🫶', '💕', '💖', '💔', '🔥',
+    '💯', '✨', '🌊', '⚓', '🌙', '⭐', '🎉'
+  ];
   function reactOf(m) { return m.fav ? '❤️' : (m.react || ''); }
   async function msgMenu(el) {
     var id = el.dataset.id, m = findMsg(id);
     if (!m || S.pending[id]) return;
     var cur = reactOf(m);
-    var items = REACTS.map(function (r) { return [r, 'r:' + r, 'react' + (r === cur ? ' on' : '')]; });
+    var items = REACTS.map(function (r) { return [r, 'r:' + r, 'react' + (r === cur ? ' on' : '')]; })
+      .concat(REACTS_MORE.map(function (r) { return [r, 'r:' + r, 'react2' + (r === cur ? ' on' : '')]; }));
     var a = await sheet(items.concat([['수정', 'edit'], ['복사', 'copy'], ['삭제', 'del', 'danger']]));
     if (a && a.slice(0, 2) === 'r:') {
       var pick = a.slice(2), next = pick === cur ? '' : pick;   // 같은 걸 다시 누르면 공감 취소
