@@ -209,7 +209,9 @@ def api_keys():
 
 
 def gemini(model_list, system, prompt, max_tokens=4096, temperature=0.95, think_level='high', images=None):
-    """위 모델부터 써 봄. 한도(429)면 다음 키, 모델 이름이 틀렸거나(404) 막히면 다음 모델"""
+    """위 모델부터 써 봄. 한도(429)면 다음 키, 모델 이름이 틀렸거나(404) 막히면 다음 모델.
+    구글 서버가 바쁠 때(500·503)는 쉬었다가 다시 해 보고, 그래도 안 되면 다음 키로 넘어가요.
+    모든 모델이 '바쁨'으로만 실패했으면 40초 쉬고 처음부터 한 바퀴 더 돌아요."""
     if os.environ.get('AI_MOCK'):       # 테스트용: 실제 호출 없이
         return os.environ['AI_MOCK'], 'mock'
     keys = api_keys()
@@ -220,64 +222,74 @@ def gemini(model_list, system, prompt, max_tokens=4096, temperature=0.95, think_
         'safetySettings': SAFETY,
     }
     errors = []
-    for model in model_list:
-        skip = False
-        body['generationConfig'].pop('thinkingConfig', None)
-        if think_level != 'off' and model not in NO_THINK:
-            body['generationConfig']['thinkingConfig'] = {'thinkingLevel': think_level}
-        for name, key in keys:
-            if skip:
-                break
-            if (name, model) in SPENT:
-                continue
-            for attempt in range(3):
-                req = urllib.request.Request(
-                    f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
-                    data=json.dumps(body).encode(), method='POST',
-                    headers={'Content-Type': 'application/json', 'x-goog-api-key': key})
-                try:
-                    with urllib.request.urlopen(req, timeout=180) as r:
-                        data = json.load(r)
-                    cand = (data.get('candidates') or [{}])[0]
-                    text = ''.join(p.get('text', '') for p in (cand.get('content') or {}).get('parts') or [] if not p.get('thought')).strip()
-                    if text:
-                        print(f'[모델] {model} · {name}')
-                        return text, model
-                    errors.append(f'{model} · {name}: 빈 응답 ({cand.get("finishReason") or data.get("promptFeedback")})')
-                    skip = True
-                    break
-                except urllib.error.HTTPError as e:
-                    msg = e.read().decode(errors='replace')[:300]
-                    errors.append(f'{model} · {name}: HTTP {e.code} {msg}')
-                    if e.code == 400 and 'thinkingConfig' in body['generationConfig'] and 'think' in msg.lower():
-                        del body['generationConfig']['thinkingConfig']      # 이 모델은 thinkingLevel 을 모름 → 빼고 다시
-                        NO_THINK.add(model)
-                        continue
-                    if e.code == 400 and 'api key' in msg.lower():
-                        SPENT.add((name, model))
-                        break
-                    if e.code in (400, 404):
-                        skip = True
-                        break
-                    if e.code == 429:
-                        if attempt == 0 and 'per day' not in msg.lower() and 'PerDay' not in msg:
-                            time.sleep(20)          # 분당 한도 → 잠깐 쉬고 한 번 더
-                            continue
-                        SPENT.add((name, model))
-                        print(f'[한도] {name} · {model} → 다음 키')
-                        break
-                    if e.code in (500, 503) and attempt == 0:
-                        time.sleep(8)
-                        continue
-                    if e.code in (500, 503):
-                        skip = True
-                        break
-                    if e.code in (401, 403):
-                        SPENT.add((name, model))
-                    break
-                except Exception as e:
-                    errors.append(f'{model} · {name}: {type(e).__name__}')
-                    break
+    for rnd in range(2):
+      busy = False
+      for model in model_list:
+          skip = False
+          body['generationConfig'].pop('thinkingConfig', None)
+          if think_level != 'off' and model not in NO_THINK:
+              body['generationConfig']['thinkingConfig'] = {'thinkingLevel': think_level}
+          for name, key in keys:
+              if skip:
+                  break
+              if (name, model) in SPENT:
+                  continue
+              for attempt in range(3):
+                  req = urllib.request.Request(
+                      f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
+                      data=json.dumps(body).encode(), method='POST',
+                      headers={'Content-Type': 'application/json', 'x-goog-api-key': key})
+                  try:
+                      with urllib.request.urlopen(req, timeout=180) as r:
+                          data = json.load(r)
+                      cand = (data.get('candidates') or [{}])[0]
+                      text = ''.join(p.get('text', '') for p in (cand.get('content') or {}).get('parts') or [] if not p.get('thought')).strip()
+                      if text:
+                          print(f'[모델] {model} · {name}')
+                          return text, model
+                      errors.append(f'{model} · {name}: 빈 응답 ({cand.get("finishReason") or data.get("promptFeedback")})')
+                      skip = True
+                      break
+                  except urllib.error.HTTPError as e:
+                      full = e.read().decode(errors='replace')
+                      msg = full[:300]
+                      q = re.search(r'Quota exceeded for metric[^\n"]*', full)
+                      errors.append(f'{model} · {name}: HTTP {e.code} {msg}' + (f'\n   ↳ {q.group(0)[:240]}' if q else ''))
+                      if e.code == 400 and 'thinkingConfig' in body['generationConfig'] and 'think' in msg.lower():
+                          del body['generationConfig']['thinkingConfig']      # 이 모델은 thinkingLevel 을 모름 → 빼고 다시
+                          NO_THINK.add(model)
+                          continue
+                      if e.code == 400 and 'api key' in msg.lower():
+                          SPENT.add((name, model))
+                          break
+                      if e.code in (400, 404):
+                          skip = True
+                          break
+                      if e.code == 429:
+                          if attempt == 0 and 'per day' not in full.lower() and 'PerDay' not in full:
+                              time.sleep(20)          # 분당 한도 → 잠깐 쉬고 한 번 더
+                              continue
+                          SPENT.add((name, model))
+                          print(f'[한도] {name} · {model} → 다음 키')
+                          break
+                      if e.code in (500, 503):
+                          busy = True
+                          if attempt < 2:
+                              time.sleep(8 if attempt == 0 else 20)   # 서버가 바쁨 → 쉬었다가 같은 키로 다시
+                              continue
+                          print(f'[바쁨] {name} · {model} → 다음 키')
+                          break                                   # 이 키는 포기하고 다음 키로 (모델은 건너뛰지 않아요)
+                      if e.code in (401, 403):
+                          SPENT.add((name, model))
+                      break
+                  except Exception as e:
+                      errors.append(f'{model} · {name}: {type(e).__name__}')
+                      break
+      if rnd == 0 and busy:
+          print('[바쁨] 모든 모델이 바빠요 → 40초 쉬고 한 번 더')
+          time.sleep(40)
+          continue
+      break
     sys.exit('AI 호출 실패\n' + '\n'.join(errors))
 
 
