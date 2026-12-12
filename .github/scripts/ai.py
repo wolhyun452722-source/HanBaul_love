@@ -4,6 +4,7 @@
   python ai.py letter [--date D] [--force] --out p.json   # 오늘의 편지 (하루 한 통)
   python ai.py reply  --date D --out p.json        # 편지에 단 내 답장에 답글
   python ai.py memory --out p.json                 # 기억 지금 바로 다시 정리
+  python ai.py sun    --out p.json                 # 선톡: 한동안 말이 없었으면 먼저 말 걸기
   python ai.py apply  p.json                       # 만든 결과를 최신 data/chat.json 에 덧붙임 (두 번 해도 같음)
 
 필요한 Secret: GEMINI_API_KEY (서브 키 GEMINI_API_KEY_2 ~ _4 는 있으면 한도 찰 때 차례로), VAULT_KEY
@@ -127,6 +128,7 @@ DEFAULTS = {
     'memory_chars': 600,
     'history': 30,
     'history_days': 3,
+    'sun_hours': 6,
 }
 
 
@@ -481,6 +483,63 @@ def make_chat(store, cfg):
     return patch
 
 
+# ---------------------------------------------------------------- 선톡 (먼저 말 걸기)
+SUN_RULE = '{user}이(가) 한동안 말이 없었어. 네가 먼저 메신저로 말을 걸어. 짧은 말풍선 1~3개. 지금 시각과 마지막 대화를 자연스럽게 이어서.'
+
+
+def gap_label(h):
+    if h < 24:
+        return f'{int(h)}시간'
+    return f'{int(h // 24)}일'
+
+
+def make_sun(store, cfg):
+    hours = float(C(cfg, 'sun_hours') or 0)
+    if hours <= 0:
+        print('선톡이 꺼져 있어요.')
+        return None
+    chat = store['chat']
+    if not chat:
+        print('아직 대화가 없어요.')
+        return None
+    last = chat[-1]
+    if last.get('sun'):
+        print('이미 먼저 말을 걸었어요 (답을 기다리는 중).')
+        return None
+    upto = store.get('answered_upto') or ''
+    if any(r['from'] == 'me' and r['at'] > upto for r in store['view']):
+        print('답할 메시지가 있어요 → 선톡 대신 답장.')
+        return None
+    t = now()
+    gap = (t - datetime.fromisoformat(last['at'])).total_seconds() / 3600
+    if gap < hours:
+        print('아직 선톡할 때가 아니에요.')
+        return None
+    day = t.strftime('%Y-%m-%d')
+    today = len({r['at'] for r in chat if r['from'] == 'ai' and r['at'][:10] == day})
+    if today >= int(C(cfg, 'max_chat_replies_per_day')):
+        print('오늘 답장 한도를 넘었어요.')
+        return None
+    u = C(cfg, 'user_name')
+    prompt = (fix_josa(f"지금은 {date_label(day)} {t.strftime('%H:%M')}. {u}와(과) 마지막으로 메시지를 주고받은 지 {gap_label(gap)}쯤 지났어. "
+                       f"{u}은(는) 아직 아무 말도 안 했고, 이번엔 네가 먼저 말을 거는 거야.\n\n") +
+              f"# 기억 (지금까지 알게 된 것)\n{memory(store)}\n\n"
+              f"# 최근 편지\n{clip((store['letters'].get(max(store['letters'] or [''])) or {}).get('body'), 400) or '(없음)'}\n\n"
+              f"# 지난 대화 (마지막이 가장 최근)\n{history(store, cfg)}\n\n"
+              f"# 쓰는 법\n{names(cfg, P(cfg, 'sun', SUN_RULE))}\n"
+              f"- 말풍선마다 줄을 바꿔. 메시지 본문만, 최대 {C(cfg, 'max_bubbles')}줄.\n"
+              f"{names(cfg, P(cfg, 'photo', PHOTO_RULE))}")
+    text, model = gemini(models(cfg, 'light'), system_prompt(cfg), prompt, temperature=float(C(cfg, 'temperature')),
+                         think_level=think(cfg, 'chat'))
+    text, _ = take_reacts(text, [])
+    at = stamp()
+    patch = {'chat': [{'id': new_id('a'), 'from': 'ai', 'text': b, 'at': at, 'model': model, 'sun': True} for b in bubbles(cfg, text)]}
+    mem = make_memory(store, cfg, extra_chat=patch['chat'])
+    if mem:
+        patch['memory'] = mem
+    return patch
+
+
 # ---------------------------------------------------------------- 편지 · 답글
 def make_letter(store, cfg, day, force):
     if day in store['letters'] and not force:
@@ -609,7 +668,7 @@ def apply(store, patch):
 def main():
     global TZ
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=['chat', 'letter', 'reply', 'memory', 'apply'])
+    ap.add_argument('mode', choices=['chat', 'letter', 'reply', 'memory', 'sun', 'apply'])
     ap.add_argument('patch', nargs='?')
     ap.add_argument('--date', default='')
     ap.add_argument('--force', action='store_true')
@@ -635,6 +694,8 @@ def main():
     store = load_store()
     if a.mode == 'chat':
         patch = make_chat(store, cfg)
+    elif a.mode == 'sun':
+        patch = make_sun(store, cfg)
     elif a.mode == 'letter':
         patch = make_letter(store, cfg, a.date or letter_day(), a.force)
     elif a.mode == 'reply':

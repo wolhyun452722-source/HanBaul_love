@@ -12,7 +12,8 @@
     ai_name: '한바울', user_name: '내 세상', timezone: 'Asia/Seoul', prompt: {},
     models: { main: [], light: [] }, think: { chat: 'high', letter: 'high' },
     temperature: 0.95, max_bubbles: 4, one_sentence: false, max_chat_replies_per_day: 60,
-    max_letter_replies: 5, memory_every: 40, memory_chars: 600, history: 30, history_days: 3
+    max_letter_replies: 5, memory_every: 40, memory_chars: 600, history: 30, history_days: 3,
+    sun_hours: 6
   };
   var PROMPTS = [
     ['character', '캐릭터 프롬프트', '성격·관계·말투·배경 등 전부 통째로', '', true],
@@ -21,6 +22,7 @@
     ['rules', '절대 규칙', '절대 하면 안 되는 것 (선택)', ''],
     ['chat', '메시지 쓰는 법', '메신저 답장을 어떻게 쓸지', '짧은 말풍선 1~3개. 메신저처럼 자연스럽게.'],
     ['letter', '편지 쓰는 법', '하루 한 통 편지를 어떻게 쓸지', '손편지. 500~900자. 오늘 나눈 이야기를 떠올리며.'],
+    ['sun', '선톡 쓰는 법', '한동안 말이 없을 때 {ai}이(가) 먼저 말 거는 방법', '{user}이(가) 한동안 말이 없었어. 네가 먼저 메신저로 말을 걸어. 짧은 말풍선 1~3개. 지금 시각과 마지막 대화를 자연스럽게 이어서.'],
     ['reply', '답글 쓰는 법', '편지에 단 내 답장에 어떻게 답할지', '짧은 추신. 2~5문장.'],
     ['photo', '사진 규칙', "{ai}이(가) 가끔 (사진: 설명) 카드를 보내는 규칙. 아예 안 보내게 하려면 '사진은 보내지 마.'", '아주 가끔, 상황에 어울릴 때만 (사진: 짧은 설명) 형식으로 사진을 보낼 수 있어.']
   ];
@@ -148,6 +150,11 @@
     if (lockOn()) showLock('unlock');
     showApp();
     await reload(true);
+    maybeSun();
+    // 앱을 껐다 켜지 않고 다시 열었을 때도 (홈 화면 앱은 뒤에 남아 있음)
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible' && S.ready) reload(false).then(maybeSun);
+    });
   }
 
   async function reload(scroll) {
@@ -385,6 +392,32 @@
       var mine = S.store.chat.filter(function (x) { return x.from === 'me' && x.at > upto && (stripOOC(x.text) || x.img); });
       if (mine.length) S.failed[mine[mine.length - 1].id] = 1;
     }
+    renderChat(true);
+    if (S.again) { S.again = false; fire(); }
+  }
+
+  // ---------------------------------------------------------------- 선톡 (앱을 열었을 때 한동안 말이 없었으면 먼저 말 걸기)
+  //   진짜 판단은 ai.py 의 make_sun 이 다시 함 (기기 두 대로 동시에 열어도 한 번만)
+  function sunDue() {
+    var h = +C('sun_hours');
+    if (!(h > 0) || !S.ready || S.running || S.sending > 0 || Object.keys(S.pending).length) return false;
+    var chat = S.store.chat, last = chat[chat.length - 1];
+    if (!last || last.sun) return false;
+    var upto = S.store.answered_upto || '';
+    if (chat.some(function (x) { return x.from === 'me' && x.at > upto && (stripOOC(x.text) || x.img); })) return false;
+    return Date.now() - new Date(last.at).getTime() >= h * 3600e3;
+  }
+  async function maybeSun() {
+    if (!sunDue() || Date.now() - (S.sunTried || 0) < 10 * 60e3) return;   // 실패해도 10분 안엔 다시 안 부름
+    S.sunTried = Date.now();
+    S.running = true; renderChat(true);
+    var old = S.store.updated_at, r;
+    try { r = await Core.runAI('sun'); } catch (e) { r = 'error'; }
+    try {
+      var d = r === 'success' ? await Core.reloadUntilChanged(STORE, FALLBACK(), old, 3) : (await Core.readJSON(STORE, FALLBACK())).data;
+      mergeStore(d);
+    } catch (e) {}
+    S.running = false;
     renderChat(true);
     if (S.again) { S.again = false; fire(); }
   }
