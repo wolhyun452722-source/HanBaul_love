@@ -209,7 +209,39 @@
   </div>
   <div class="toast" id="toast" hidden></div>
 </div>
-<script src="core.js"></script>
-<script src="app.js"></script>
+<script>
+/* 화면이 안 뜰 때 원인을 글자로 보여 주기 (토큰·열쇠·대화 내용은 표시하지 않음) */
+(function () {
+  var shown = {};
+  function show(msg) {
+    if (shown[msg]) return; shown[msg] = 1;
+    var box = document.getElementById('diag');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'diag';
+      box.style.cssText = 'position:fixed;left:10px;right:10px;bottom:10px;z-index:99999;background:#fff3f3;color:#a3122a;border:1px solid #e5484d;border-radius:10px;padding:10px 12px;font:13px/1.5 sans-serif;white-space:pre-wrap;word-break:break-all;max-height:45vh;overflow:auto';
+      box.onclick = function () { box.remove(); };
+      document.body.appendChild(box);
+    }
+    box.textContent += (box.textContent ? '\n' : '⚠ 오류 (누르면 닫힘)\n') + msg;
+  }
+  window.addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t !== window && (t.src || t.href)) return show('파일을 못 불러옴: ' + (t.src || t.href).split('/').pop());
+    show((e.message || '오류') + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : ''));
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e.reason; show('(비동기) ' + (r && (r.message || r)) );
+  });
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      var ids = ['setup', 'chat', 'letters', 'settings', 'lock'];
+      var any = ids.some(function (id) { var el = document.getElementById(id); return el && !el.hidden; });
+      if (!any) show('화면이 시작되지 않았어요. core.js ' + (window.Core ? '있음' : '없음') + ' · ' + navigator.userAgent);
+    }, 4000);
+  });
+})();
+</script>
+<script src="core.js?v=20261214"></script>
+<script src="app.js?v=20261214"></script>
 </body>
 </html>
